@@ -17,9 +17,9 @@
   .tab { flex: 1; padding: 10px 0; border: 1px solid #ddd; border-radius: 10px; background: #fff; cursor: pointer; font-size: 13px; color: #1a1a1a; }
   .tab.active { background: #e8e8e8; font-weight: 500; }
 
-  .status-circle { width: 160px; height: 160px; border-radius: 50%; margin: 0 auto 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 3px solid transparent; }
-  .status-amount { font-size: 32px; font-weight: 600; line-height: 1.1; }
-  .status-label { font-size: 13px; font-weight: 500; margin-top: 6px; text-align: center; padding: 0 12px; }
+  .status-circle { width: 170px; height: 170px; border-radius: 50%; margin: 0 auto 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 3px solid transparent; text-align: center; padding: 16px; }
+  .status-amount { font-size: 26px; font-weight: 600; line-height: 1.2; word-break: break-word; }
+  .status-label { font-size: 13px; font-weight: 500; margin-top: 6px; }
 
   .stat-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 14px; }
   .stat-card { background: #ebebeb; border-radius: 8px; padding: 10px 12px; }
@@ -164,7 +164,7 @@ function render() {
   }
 
   const absBalance = Math.abs(balance);
-  const amountStr = absBalance < 0.01 ? 'CHF 0.—' : chf(absBalance);
+  const amountStr = absBalance < 0.01 ? 'CHF 0.—' : 'CHF ' + absBalance.toFixed(2);
   document.getElementById('status-banner').style.background = bg;
   document.getElementById('status-banner').style.borderColor = color;
   document.getElementById('status-label').style.color = color;
