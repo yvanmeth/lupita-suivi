@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lupita — Suivi heures</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; color: #1a1a1a; min-height: 100vh; }
+  .container { max-width: 560px; margin: 0 auto; padding: 1rem; }
+  h1 { font-size: 17px; font-weight: 600; margin-bottom: 1rem; }
+  .sync { font-size: 11px; color: #aaa; margin-bottom: 1rem; }
+  .sync.ok { color: #3b6d11; }
+  .sync.err { color: #c85000; }
+
+  .tabs { display: flex; gap: 8px; margin-bottom: 1.25rem; }
+  .tab { flex: 1; padding: 10px 0; border: 1px solid #ddd; border-radius: 10px; background: #fff; cursor: pointer; font-size: 13px; color: #1a1a1a; }
+  .tab.active { background: #e8e8e8; font-weight: 500; }
+
+  .status-circle { width: 160px; height: 160px; border-radius: 50%; margin: 0 auto 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 3px solid transparent; }
+  .status-amount { font-size: 32px; font-weight: 600; line-height: 1.1; }
+  .status-label { font-size: 13px; font-weight: 500; margin-top: 6px; text-align: center; padding: 0 12px; }
+
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .stat-card { background: #ebebeb; border-radius: 8px; padding: 10px 12px; }
+  .stat-lbl { font-size: 11px; color: #666; margin-bottom: 4px; }
+  .stat-val { font-size: 16px; font-weight: 500; }
+  .rate-note { font-size: 12px; color: #888; margin-bottom: 4px; }
+
+  .btn-row { display: flex; gap: 8px; margin-bottom: 14px; }
+  .btn { flex: 1; padding: 10px 0; border: 1px solid #ddd; border-radius: 10px; background: #fff; cursor: pointer; font-size: 13px; color: #1a1a1a; }
+  .btn:active { background: #f0f0f0; }
+
+  .form-box { background: #fff; border: 1px solid #e0e0e0; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  .form-box label { display: block; font-size: 12px; color: #666; margin-bottom: 4px; margin-top: 10px; }
+  .form-box label:first-of-type { margin-top: 0; }
+  .form-box input, .form-box select { width: 100%; padding: 8px 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; background: #fafafa; }
+  .form-btn-row { display: flex; gap: 8px; margin-top: 12px; }
+  .form-btn-row button { padding: 9px 18px; border: 1px solid #ddd; border-radius: 8px; background: #fff; cursor: pointer; font-size: 13px; }
+  .form-btn-row button:first-child { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+
+  .event-row { display: flex; align-items: center; gap: 8px; padding: 11px 0; border-bottom: 1px solid #eee; font-size: 13px; flex-wrap: wrap; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .badge-work { background: #eaf3de; color: #3b6d11; }
+  .badge-pay { background: #deeeff; color: #185fa5; }
+  .event-date { color: #444; white-space: nowrap; }
+  .event-detail { color: #666; }
+  .event-note { color: #aaa; font-style: italic; font-size: 12px; width: 100%; padding-left: 4px; }
+  .del-btn { margin-left: auto; background: none; border: none; cursor: pointer; color: #bbb; font-size: 18px; padding: 0 2px; line-height: 1; }
+  .empty { color: #aaa; font-size: 14px; padding: 1rem 0; }
+  .loading { color: #aaa; font-size: 14px; padding: 1rem 0; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Lupita — Suivi heures &amp; paiements</h1>
+  <div class="sync" id="sync-status">Connexion en cours...</div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('overview')">Vue d'ensemble / Resumen</button>
+    <button class="tab" onclick="showTab('detail')">Détail / Detalle</button>
+  </div>
+
+  <div id="tab-overview">
+    <div class="status-circle" id="status-banner">
+      <div class="status-amount" id="status-label">—</div>
+      <div class="status-label" id="status-sub"></div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-lbl">Heures travaillées / Horas</div><div class="stat-val" id="stat-h">—</div></div>
+      <div class="stat-card"><div class="stat-lbl">Montant dû / Debido</div><div class="stat-val" id="stat-due">—</div></div>
+      <div class="stat-card"><div class="stat-lbl">Total payé / Pagado</div><div class="stat-val" id="stat-paid">—</div></div>
+    </div>
+    <div class="rate-note">Taux / Tarifa : CHF 25/h</div>
+  </div>
+
+  <div id="tab-detail" style="display:none">
+    <div class="btn-row">
+      <button class="btn" onclick="toggleForm('work')">+ Heure travaillée / Hora trabajada</button>
+      <button class="btn" onclick="toggleForm('pay')">+ Paiement / Pago</button>
+    </div>
+
+    <div id="form-work" class="form-box" style="display:none">
+      <label>Date</label>
+      <input type="date" id="w-date">
+      <label>Durée (minutes) / Duración (minutos)</label>
+      <input type="number" id="w-min" min="1" value="120">
+      <label>Note (facultatif / opcional)</label>
+      <input type="text" id="w-note" placeholder="">
+      <div class="form-btn-row">
+        <button onclick="addWork()">Enregistrer / Guardar</button>
+        <button onclick="toggleForm('work')">Annuler / Cancelar</button>
+      </div>
+    </div>
+
+    <div id="form-pay" class="form-box" style="display:none">
+      <label>Date</label>
+      <input type="date" id="p-date">
+      <label>Montant CHF / Monto CHF</label>
+      <input type="number" id="p-amount" min="0" step="0.05" placeholder="50.00">
+      <label>Moyen / Método</label>
+      <select id="p-method">
+        <option value="cash">Cash / Efectivo</option>
+        <option value="twint">Twint</option>
+      </select>
+      <div class="form-btn-row">
+        <button onclick="addPay()">Enregistrer / Guardar</button>
+        <button onclick="toggleForm('pay')">Annuler / Cancelar</button>
+      </div>
+    </div>
+
+    <div id="event-list"><p class="loading">Chargement des données...</p></div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, push, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCMH1nBtC25bYxDBRNjBgtPpGj1cY694WM",
+  authDomain: "datamenage.firebaseapp.com",
+  databaseURL: "https://datamenage-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "datamenage",
+  storageBucket: "datamenage.firebasestorage.app",
+  messagingSenderId: "502092029443",
+  appId: "1:502092029443:web:4816816beda3c3b5813836",
+  measurementId: "G-TGNLKMWYZ2"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const RATE = 25;
+const today = new Date().toISOString().slice(0,10);
+
+let workData = {};
+let payData = {};
+
+const syncEl = document.getElementById('sync-status');
+
+function chf(n) { return 'CHF ' + n.toFixed(2); }
+function fmtDate(d) { const p = d.split('-'); return p[2]+'.'+p[1]+'.'+p[0]; }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,5); }
+
+function render() {
+  const workArr = Object.entries(workData).map(([k,v]) => ({...v, _key: k, type:'work'}));
+  const payArr = Object.entries(payData).map(([k,v]) => ({...v, _key: k, type:'pay'}));
+
+  const totalMin = workArr.reduce((s,r) => s + Number(r.minutes), 0);
+  const totalDue = (totalMin / 60) * RATE;
+  const totalPaid = payArr.reduce((s,r) => s + Number(r.amount), 0);
+  const balance = totalPaid - totalDue;
+
+  let color, bg, label, sub;
+  if (balance > 0.009) {
+    color='#1a7a4a'; bg='#eaf3de';
+    sub = 'Payé en avance / Adelantado';
+  } else if (balance < -0.009) {
+    color='#c85000'; bg='#fff0e6';
+    sub = 'À payer / Por pagar';
+  } else {
+    color='#1a5fa8'; bg='#deeeff';
+    sub = 'À jour / Al día';
+  }
+
+  const absBalance = Math.abs(balance);
+  const amountStr = absBalance < 0.01 ? 'CHF 0.—' : chf(absBalance);
+  document.getElementById('status-banner').style.background = bg;
+  document.getElementById('status-banner').style.borderColor = color;
+  document.getElementById('status-label').style.color = color;
+  document.getElementById('status-label').textContent = amountStr;
+  document.getElementById('status-sub').style.color = color;
+  document.getElementById('status-sub').textContent = sub;
+  document.getElementById('stat-h').textContent = (totalMin/60).toFixed(1) + 'h';
+  document.getElementById('stat-due').textContent = chf(totalDue);
+  document.getElementById('stat-paid').textContent = chf(totalPaid);
+
+  const all = [...workArr, ...payArr].sort((a,b) => b.date.localeCompare(a.date));
+  const list = document.getElementById('event-list');
+  if (all.length === 0) { list.innerHTML = '<p class="empty">Aucune entrée / Sin entradas</p>'; return; }
+  list.innerHTML = all.map(evt => {
+    if (evt.type === 'work') {
+      return `<div class="event-row">
+        <span class="badge badge-work">Travail</span>
+        <span class="event-date">${fmtDate(evt.date)}</span>
+        <span class="event-detail">${evt.minutes} min → ${chf((evt.minutes/60)*RATE)}</span>
+        ${evt.note ? '<span class="event-note">'+evt.note+'</span>' : ''}
+        <button class="del-btn" onclick="window.delEntry('work','${evt._key}')">×</button>
+      </div>`;
+    } else {
+      return `<div class="event-row">
+        <span class="badge badge-pay">Paiement</span>
+        <span class="event-date">${fmtDate(evt.date)}</span>
+        <span class="event-detail">${chf(Number(evt.amount))}</span>
+        <span class="event-detail" style="font-size:11px;text-transform:uppercase;color:#aaa">${evt.method}</span>
+        <button class="del-btn" onclick="window.delEntry('pay','${evt._key}')">×</button>
+      </div>`;
+    }
+  }).join('');
+}
+
+onValue(ref(db, 'work'), snap => {
+  workData = snap.val() || {};
+  syncEl.textContent = 'Synchronisé / Sincronizado ✓';
+  syncEl.className = 'sync ok';
+  render();
+}, err => {
+  syncEl.textContent = 'Erreur de connexion / Error de conexión';
+  syncEl.className = 'sync err';
+});
+
+onValue(ref(db, 'pay'), snap => {
+  payData = snap.val() || {};
+  render();
+});
+
+window.addWork = function() {
+  const d = document.getElementById('w-date').value;
+  const m = parseInt(document.getElementById('w-min').value);
+  const n = document.getElementById('w-note').value.trim();
+  if (!d || !m) return;
+  push(ref(db, 'work'), { date: d, minutes: m, note: n });
+  document.getElementById('w-note').value = '';
+  document.getElementById('form-work').style.display = 'none';
+};
+
+window.addPay = function() {
+  const d = document.getElementById('p-date').value;
+  const a = parseFloat(document.getElementById('p-amount').value);
+  const m = document.getElementById('p-method').value;
+  if (!d || isNaN(a) || a <= 0) return;
+  push(ref(db, 'pay'), { date: d, amount: a, method: m });
+  document.getElementById('p-amount').value = '';
+  document.getElementById('form-pay').style.display = 'none';
+};
+
+window.delEntry = function(type, key) {
+  if (!confirm('Supprimer cette entrée / ¿Eliminar esta entrada?')) return;
+  remove(ref(db, type + '/' + key));
+};
+
+window.showTab = function(t) {
+  document.getElementById('tab-overview').style.display = t==='overview' ? '' : 'none';
+  document.getElementById('tab-detail').style.display = t==='detail' ? '' : 'none';
+  document.querySelectorAll('.tab').forEach((el,i) => el.classList.toggle('active', (i===0&&t==='overview')||(i===1&&t==='detail')));
+};
+
+window.toggleForm = function(type) {
+  const fw = document.getElementById('form-work');
+  const fp = document.getElementById('form-pay');
+  if (type==='work') { fw.style.display = fw.style.display==='none'?'':'none'; fp.style.display='none'; document.getElementById('w-date').value=today; }
+  else { fp.style.display = fp.style.display==='none'?'':'none'; fw.style.display='none'; document.getElementById('p-date').value=today; }
+};
+</script>
+</body>
+</html>
