@@ -140,7 +140,6 @@ const syncEl = document.getElementById('sync-status');
 
 function chf(n) { return 'CHF ' + n.toFixed(2); }
 function fmtDate(d) { const p = d.split('-'); return p[2]+'.'+p[1]+'.'+p[0]; }
-function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,5); }
 
 function render() {
   const workArr = Object.entries(workData).map(([k,v]) => ({...v, _key: k, type:'work'}));
@@ -151,7 +150,10 @@ function render() {
   const totalPaid = payArr.reduce((s,r) => s + Number(r.amount), 0);
   const balance = totalPaid - totalDue;
 
-  let color, bg, label, sub;
+  const absBalance = Math.abs(balance);
+  const amountStr = absBalance < 0.01 ? 'CHF 0.—' : 'CHF ' + absBalance.toFixed(2);
+
+  let color, bg, sub;
   if (balance > 0.009) {
     color='#1a7a4a'; bg='#eaf3de';
     sub = 'Payé en avance / Adelantado';
@@ -163,8 +165,6 @@ function render() {
     sub = 'À jour / Al día';
   }
 
-  const absBalance = Math.abs(balance);
-  const amountStr = absBalance < 0.01 ? 'CHF 0.—' : 'CHF ' + absBalance.toFixed(2);
   document.getElementById('status-banner').style.background = bg;
   document.getElementById('status-banner').style.borderColor = color;
   document.getElementById('status-label').style.color = color;
